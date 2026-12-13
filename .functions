@@ -227,3 +227,42 @@ gpg_agent_restart(){
 gpg_agent_test(){
   echo 'OK' | gpg --encrypt --recipient "$(whoami)" | gpg --decrypt
 }
+
+# Generate a pronounceable, CLI/.env-safe password (default: 4 pseudo-words)
+# Usage: genpass [word_count]
+genpass(){
+  if ! is_cmd python3; then
+    printf 'genpass: python3 is required\n' >&2
+    return 1
+  fi
+
+  local count="${1:-4}"
+  if [[ ! "$count" =~ ^[1-9][0-9]*$ ]]; then
+    printf 'Usage: genpass [positive_word_count]\n' >&2
+    return 1
+  fi
+
+  python3 - "$count" <<'EOF'
+import secrets, sys
+
+n = int(sys.argv[1])
+consonants = "bcdfghjklmnprstvwxz"
+vowels = "aeiou"
+symbols = "-_+.@"  # safe in zsh/bash, YAML, and Docker Compose .env
+
+def word(syllables=3):
+    return "".join(
+        secrets.choice(consonants) + secrets.choice(vowels)
+        for _ in range(syllables)
+    )
+
+words = [word() for _ in range(n)]
+idx = secrets.randbelow(n)
+words[idx] = words[idx].capitalize()
+
+sep = secrets.choice(symbols)
+num = f"{secrets.randbelow(90) + 10}"
+print(sep.join(words + [num]))
+EOF
+}
+
